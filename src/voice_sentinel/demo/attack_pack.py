@@ -103,6 +103,11 @@ async def build_attack_clip(
     cache_dir: Path = DEMO_CACHE_DIR,
 ) -> tuple[np.ndarray, str]:
     """Return (16kHz float32 audio, human-readable demo label) for a one-click attack scenario."""
+    if kind == "genuine_backup":
+        if enrolled_ref_audio is None or enrolled_ref_audio.size < TARGET_SR:
+            raise ValueError("Enroll a speaker first so a genuine backup recording is available.")
+        return enrolled_ref_audio.copy(), "Backup Run: Genuine Enrolled Voice"
+
     if kind == "synthetic_clone":
         audio = await ensure_synthetic_demo_clip(
             "synthetic_clone", SYNTH_CLONE_TEXT, "en-US-AndrewNeural", cache_dir
