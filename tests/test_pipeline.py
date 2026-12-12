@@ -320,3 +320,31 @@ def test_fastapi_rest_forensics_and_websocket_stream() -> None:
         msg = ws.receive_json()
         assert msg["type"] == "decision"
         assert msg["payload"]["decision"] == "ALLOW"
+
+
+def test_speaker_persistence_and_genuine_backup_run(tmp_path) -> None:
+    store = tmp_path / "speakers.npz"
+    backend = MockModelBackend(cm1_margin=3.2, cm2_margin=2.9)
+    wav_bytes = encode_wav_bytes(_make_wideband_speech_like(2.5))
+
+    app1 = create_app(backend=backend, enable_vad=False, speaker_store_path=store)
+    c1 = TestClient(app1)
+    assert c1.post("/api/demo-attack/genuine_backup", data={"speaker_id": "alice"}).status_code == 400
+    for _ in range(3):
+        r = c1.post("/api/enroll", files={"file": ("v.wav", wav_bytes, "audio/wav")}, data={"speaker_id": "alice"})
+        assert r.status_code == 200 and r.json()["accepted"] is True
+
+    # Simulate server restart: fresh app restores alice + reference audio from speakers.npz
+    app2 = create_app(backend=backend, enable_vad=False, speaker_store_path=store)
+    c2 = TestClient(app2)
+    speakers = c2.get("/api/speakers").json()["speakers"]
+    assert len(speakers) == 1 and speakers[0]["enrolled"] is True
+    r_bk = c2.post("/api/demo-attack/genuine_backup", data={"speaker_id": "alice", "mode": "ASV_PLUS_CM"})
+    assert r_bk.status_code == 200
+    assert r_bk.json()["decision"]["decision"] == "ALLOW"
+    assert r_bk.json()["decision"]["scores"]["asv_cosine"] > 0.95
+
+    # Clear persists removal across restart
+    assert c2.delete("/api/speakers/alice").json()["removed"] is True
+    app3 = create_app(backend=backend, enable_vad=False, speaker_store_path=store)
+    assert TestClient(app3).get("/api/speakers").json()["speakers"] == []
