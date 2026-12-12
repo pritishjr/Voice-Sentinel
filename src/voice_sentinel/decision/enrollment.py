@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -38,13 +40,58 @@ class EnrollmentService:
         vad: SileroVADGate | None = None,
         replay_analyzer: PhysicalReplayAnalyzer | None = None,
         samples_required: int = 3,
+        store_path: Path | None = None,
     ) -> None:
         self.backend = backend
         self.decision_engine = decision_engine
         self.vad = vad
         self.replay_analyzer = replay_analyzer or PhysicalReplayAnalyzer()
         self.samples_required = samples_required
+        # shortcut: unencrypted local .npz for demo restarts only; replace with AES-256-GCM DB before production
+        self.store_path = store_path
         self._records: dict[str, SpeakerRecord] = {}
+        self._load_store()
+
+    def _load_store(self) -> None:
+        if self.store_path is None or not self.store_path.exists():
+            return
+        try:
+            with np.load(self.store_path, allow_pickle=False) as data:
+                speakers = [str(s) for s in data["speaker_ids"].tolist()] if "speaker_ids" in data else []
+                for idx, sid in enumerate(speakers):
+                    embs = [e.astype(np.float32) for e in data[f"emb_{idx}"]]
+                    req = int(data[f"req_{idx}"])
+                    ref = data[f"ref_{idx}"].astype(np.float32) if f"ref_{idx}" in data else None
+                    rec = SpeakerRecord(
+                        speaker_id=sid,
+                        samples_required=req,
+                        embeddings=embs,
+                        demo_reference_audio=ref,
+                    )
+                    if self._is_enrolled(rec):
+                        c = np.mean(rec.embeddings, axis=0)
+                        rec.centroid = (c / float(np.linalg.norm(c) + 1e-8)).astype(np.float32)
+                    self._records[sid] = rec
+            if self._records:
+                logger.info("Restored %d enrolled demo speaker(s) from %s", len(self._records), self.store_path)
+        except Exception as exc:
+            logger.warning("Could not load speaker store %s (%s); starting empty.", self.store_path, exc)
+
+    def _save_store(self) -> None:
+        if self.store_path is None:
+            return
+        self.store_path.parent.mkdir(parents=True, exist_ok=True)
+        payload: dict[str, np.ndarray] = {
+            "speaker_ids": np.array(list(self._records.keys()), dtype=str)
+        }
+        for idx, rec in enumerate(self._records.values()):
+            payload[f"emb_{idx}"] = np.stack(rec.embeddings, axis=0) if rec.embeddings else np.zeros((0, 0), dtype=np.float32)
+            payload[f"req_{idx}"] = np.array(rec.samples_required, dtype=np.int32)
+            if rec.demo_reference_audio is not None:
+                payload[f"ref_{idx}"] = rec.demo_reference_audio
+        tmp = self.store_path.with_suffix(".tmp.npz")
+        np.savez(tmp, **payload)
+        os.replace(tmp, self.store_path)
 
     @staticmethod
     def _is_enrolled(rec: SpeakerRecord) -> bool:
@@ -146,6 +193,7 @@ class EnrollmentService:
         if enrolled:
             centroid = np.mean(rec.embeddings, axis=0)
             rec.centroid = (centroid / float(np.linalg.norm(centroid) + 1e-8)).astype(np.float32)
+        self._save_store()
         msg = (
             f"Enrollment complete for '{sid}' ({len(rec.embeddings)}/{rec.samples_required} verified samples)."
             if enrolled
@@ -193,4 +241,6 @@ class EnrollmentService:
         rec = self._records.pop(speaker_id, None)
         if rec and rec.demo_reference_audio is not None:
             rec.demo_reference_audio.fill(0.0)
+        if rec is not None:
+            self._save_store()
         return rec is not None

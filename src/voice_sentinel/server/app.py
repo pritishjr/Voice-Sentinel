@@ -58,6 +58,7 @@ def create_app(
     backend: ModelBackend | None = None,
     vad: SileroVADGate | None = None,
     enable_vad: bool = True,
+    speaker_store_path: Path | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Voice Sentinel — Live Demo", version="0.1.0")
 
@@ -73,6 +74,7 @@ def create_app(
         vad=vad_gate,
         replay_analyzer=replay_analyzer,
         samples_required=3,
+        store_path=speaker_store_path,
     )
     liveness_ctrl = ActiveLivenessController(
         backend=model_backend, vad=vad_gate, replay_analyzer=replay_analyzer

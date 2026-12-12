@@ -8,7 +8,7 @@ import sys
 
 import uvicorn
 
-from voice_sentinel.demo.attack_pack import ensure_demo_pack_sync
+from voice_sentinel.demo.attack_pack import DEMO_CACHE_DIR, ensure_demo_pack_sync
 from voice_sentinel.models.engine import FrozenModelEngine
 from voice_sentinel.server.app import create_app
 
@@ -33,7 +33,7 @@ def _cmd_demo(host: str, port: int, preload: bool) -> None:
     engine = FrozenModelEngine()
     if preload:
         engine.preload()
-    app = create_app(backend=engine)
+    app = create_app(backend=engine, speaker_store_path=DEMO_CACHE_DIR / "speakers.npz")
     print(f"\nVoice Sentinel Live Demo Console running at http://{host}:{port}")
     print("If on a remote server, forward with: ssh -L 8000:localhost:8000 <user>@<server>\n")
     uvicorn.run(app, host=host, port=port, log_level="info")
