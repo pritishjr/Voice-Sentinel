@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Voice Sentinel — Live Anti-Spoofing Security Console</title>
+<style>
+  :root {
+    --bg: #0b0f17; --card: #121826; --card2: #182032; --border: #263148;
+    --text: #e6edf3; --muted: #8b9bb4; --accent: #38bdf8;
+    --allow: #22c55e; --deny: #ef4444; --stepup: #f59e0b; --retry: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: 0.02em; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--allow); box-shadow: 0 0 10px var(--allow); }
+  .pills { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chip { background: var(--card2); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 12px; color: var(--muted); }
+  .chip strong { color: var(--text); }
+  main { display: grid; grid-template-columns: 390px 1fr; gap: 18px; padding: 18px 24px; max-width: 1440px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .panel h2 { margin: 0 0 12px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  input[type="text"], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; flex: 1; }
+  button { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 13px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  button:hover { border-color: var(--accent); background: #1e2940; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+  .btn-primary:hover { background: #0369a1; }
+  .btn-danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+  .btn-danger:hover { background: #991b1b; }
+  .btn-warn { background: #78350f; border-color: #f59e0b; color: #fde68a; }
+  .btn-warn:hover { background: #92400e; }
+  .btn-live-on { background: #dc2626; border-color: #f87171; color: #fff; animation: pulse 1.3s infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); } 50% { box-shadow: 0 0 0 10px rgba(239,68,68,0); } }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; user-select: none; padding: 7px 10px; background: var(--card2); border: 1px solid var(--border); border-radius: 8px; }
+  .progress { display: flex; gap: 6px; margin: 8px 0; }
+  .step-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--card2); border: 1px solid var(--border); }
+  .step-bar.done { background: var(--allow); border-color: var(--allow); }
+  .decision-banner { border-radius: 12px; padding: 18px 20px; border: 2px solid var(--border); background: var(--card2); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .decision-banner.ALLOW { border-color: var(--allow); background: rgba(34,197,94,0.12); }
+  .decision-banner.DENY { border-color: var(--deny); background: rgba(239,68,68,0.14); }
+  .decision-banner.STEP_UP_LIVENESS { border-color: var(--stepup); background: rgba(245,158,11,0.14); }
+  .decision-banner.INDETERMINATE_RETRY { border-color: var(--retry); background: rgba(148,163,184,0.12); }
+  .dec-title { font-size: 28px; font-weight: 900; letter-spacing: 0.03em; }
+  .dec-sub { font-size: 13px; color: var(--muted); margin-top: 4px; max-width: 640px; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 680px) { .metrics { grid-template-columns: 1fr 1fr; } }
+  .metric { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .metric .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric .val { font-size: 20px; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }
+  .metric .sub { font-size: 11px; color: var(--muted); }
+  .bar-bg { height: 6px; border-radius: 4px; background: var(--bg); overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.25s; background: var(--accent); }
+  .reason { display: inline-block; padding: 4px 9px; border-radius: 6px; font-size: 11px; font-family: ui-monospace, monospace; background: #1e293b; border: 1px solid #334155; color: #93c5fd; margin: 2px 4px 2px 0; }
+  .reason.bad { background: rgba(239,68,68,0.16); border-color: #ef4444; color: #fca5a5; }
+  .reason.warn { background: rgba(245,158,11,0.16); border-color: #f59e0b; color: #fde68a; }
+  .reason.ok { background: rgba(34,197,94,0.16); border-color: #22c55e; color: #86efac; }
+  .spec-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 8px; display: none; }
+  .attack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .log { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); max-height: 140px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+  .liveness-box { border: 2px solid var(--stepup); background: rgba(245,158,11,0.1); border-radius: 10px; padding: 14px; margin-bottom: 16px; display: none; }
+  .prompt-phrase { font-size: 18px; font-weight: 800; color: #fde68a; margin: 8px 0; padding: 10px; background: var(--bg); border-radius: 8px; border: 1px dashed var(--stepup); }
+  .vu-bg { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin-top: 8px; border: 1px solid var(--border); }
+  .vu-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #38bdf8, #f59e0b); transition: width 0.08s; }
+  audio { width: 100%; margin-top: 8px; height: 34px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span> VOICE SENTINEL <span style="font-weight:400;color:var(--muted);font-size:13px;">Live Anti-Spoofing Biometric Console</span></div>
+  <div class="pills">
+    <span class="chip">GPU: <strong id="gpuName">loading...</strong></span>
+    <span class="chip">Channel: <strong id="channelChip">WB_16k</strong></span>
+    <span class="chip">Latency: <strong id="latencyChip">— ms</strong></span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT COLUMN: CONTROLS -->
+  <div>
+    <div class="panel">
+      <h2>1. Speaker Enrollment (CM Anti-Poisoning Gate)</h2>
+      <div class="row">
+        <input id="speakerId" type="text" value="alice" placeholder="Speaker ID" onchange="onSpeakerChange()" />
+        <button onclick="clearSpeaker()">Reset</button>
+      </div>
+      <div class="progress">
+        <div class="step-bar" id="enr1"></div>
+        <div class="step-bar" id="enr2"></div>
+        <div class="step-bar" id="enr3"></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;" id="enrollStatus">Not enrolled yet (0/3 verified samples).</div>
+      <div class="row">
+        <button class="btn-primary" id="btnEnrollMic" onclick="recordEnrollSample()">Record 3.5s Voice Sample</button>
+        <button class="btn-danger" onclick="runAttack('poison_enroll')">Poison w/ AI Clone</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Speak 3 short varied phrases. Every sample must pass passive CM + Replay before enrollment.</div>
+    </div>
+
+    <div class="panel">
+      <h2>2. Live Streaming & Channel Controls</h2>
+      <div class="row">
+        <select id="authMode" onchange="pushWsConfig()">
+          <option value="ASV_PLUS_CM">Enrolled Mode (ASV + CM + Replay)</option>
+          <option value="CM_ONLY">Unenrolled Screening (CM + Replay Only)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="toggle" style="flex:1;">
+          <input type="checkbox" id="simPstn" onchange="pushWsConfig()" />
+          <span>Simulate 8 kHz Noisy Phone Line (PSTN)</span>
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn-primary" id="btnLiveMic" style="flex:1;" onclick="toggleLiveStream()">Start Live Mic Stream (500ms hops)</button>
+      </div>
+      <div class="vu-bg"><div class="vu-fill" id="vuBar"></div></div>
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Or upload WAV/MP3/FLAC/OGG clip:</div>
+        <div class="row">
+          <input type="file" id="audioUpload" accept="audio/*" style="font-size:12px;flex:1;" />
+          <button onclick="uploadFile()">Analyze</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>3. One-Click Demo Attack Pack</h2>
+      <div class="attack-grid">
+        <button class="btn-danger" onclick="runAttack('synthetic_clone')">AI Synthetic Clone</button>
+        <button class="btn-danger" onclick="runAttack('physical_replay')">Replay of Enrolled Voice</button>
+        <button class="btn-warn" onclick="runAttack('pstn_8khz')">8 kHz Degraded PSTN</button>
+        <button class="btn-warn" onclick="runAttack('adversarial')">Adversarial Perturb</button>
+      </div>
+      <div id="attackAudioWrap" style="display:none;margin-top:10px;">
+        <div style="font-size:11px;color:var(--muted);" id="attackAudioLabel">Attack audio playback:</div>
+        <audio id="attackPlayer" controls></audio>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Event Log</h2>
+      <div class="log" id="eventLog"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: LIVE TELEMETRY -->
+  <div>
+    <div class="decision-banner" id="decBanner">
+      <div>
+        <div class="dec-title" id="decTitle">READY — AWAITING AUDIO</div>
+        <div class="dec-sub" id="decSummary">Enroll your voice or start live streaming / click a demo attack scenario on the left.</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:24px;font-weight:800;" id="decConf">—</div>
+        <button id="btnForensics" disabled onclick="openForensics()" style="margin-top:6px;">Open Forensic Report</button>
+      </div>
+    </div>
+
+    <!-- RISK-TRIGGERED STEP-UP ACTIVE LIVENESS MODAL -->
+    <div class="liveness-box" id="livenessBox">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:#fde68a;font-size:14px;">STEP-UP ACTIVE LIVENESS CHALLENGE TRIGGERED</strong>
+        <button onclick="issueFreshChallenge()" style="font-size:11px;padding:4px 8px;">New Phrase</button>
+      </div>
+      <div class="prompt-phrase" id="livenessPrompt">—</div>
+      <div class="row">
+        <button class="btn-warn" id="btnRecordLiveness" onclick="recordLivenessReply()">Speak Challenge Reply (4.5s)</button>
+        <span style="font-size:12px;color:var(--muted);" id="livenessStatus">Verified via Whisper ASR + onset latency + cross-turn ASV continuity.</span>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">Composite Spoof LLR</div>
+        <div class="val" id="mSpoof">—</div>
+        <div class="sub" id="mSpoofSub">Positive = Bonafide Human</div>
+        <div class="bar-bg"><div class="bar-fill" id="bSpoof" style="width:50%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">CM1 (XLS-R 300M) / CM2</div>
+        <div class="val" id="mCmPair">—</div>
+        <div class="sub" id="mCmProb">Bonafide Probabilities</div>
+        <div class="bar-bg"><div class="bar-fill" id="bCm1" style="width:50%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">ASV Speaker Match</div>
+        <div class="val" id="mAsv">—</div>
+        <div class="sub" id="mAsvSub">WavLM-Base+ Cosine</div>
+        <div class="bar-bg"><div class="bar-fill" id="bAsv" style="width:0%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">Physical Replay DSP LLR</div>
+        <div class="val" id="mReplay">—</div>
+        <div class="sub" id="mReplaySub">Tilt / Sub-bass / RT60 Comb</div>
+        <div class="bar-bg"><div class="bar-fill" id="bReplay" style="width:50%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">Bandwidth (f99) & SNR</div>
+        <div class="val" id="mChan">—</div>
+        <div class="sub" id="mChanSub">Channel Calibration Bucket</div>
+      </div>
+      <div class="metric">
+        <div class="label">Purification & OOD</div>
+        <div class="val" id="mPur">—</div>
+        <div class="sub" id="mPurSub">Dual-View Delta / SSL OOD</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Explainability & Reason Codes</h2>
+      <div id="reasonCodes"><span class="reason">AWAITING_AUDIO</span></div>
+    </div>
+
+    <div class="panel">
+      <h2>Live Spectrogram & Anomaly Windows <span style="font-weight:400;color:var(--muted);" id="specMeta"></span></h2>
+      <img id="specImg" class="spec-img" alt="Spectrogram" />
+      <div id="specPlaceholder" style="font-size:12px;color:var(--muted);padding:24px;text-align:center;">Spectrogram will appear after first evaluated window.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+let ws = null;
+let audioCtx = null;
+let mediaStream = null;
+let processor = null;
+let lastDecisionId = null;
+let activeChallengeId = null;
+let challengeIssuedAt = 0;
+
+function log(msg) {
+  const el = document.getElementById("eventLog");
+  const line = document.createElement("div");
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.prepend(line);
+}
+
+async function onSpeakerChange() {
+  try {
+    const r = await fetch("/api/speakers");
+    updateSpeakerBars((await r.json()).speakers);
+  } catch (e) {
+    log(`Could not refresh speakers: ${e}`);
+  }
+  pushWsConfig();
+}
+
+async function fetchHealth() {
+  try {
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    document.getElementById("gpuName").textContent = d.device;
+    updateSpeakerBars(d.speakers);
+    log(`Connected to Voice Sentinel (${d.device})`);
+  } catch (e) {
+    log(`Health check failed: ${e}`);
+  }
+}
+
+function updateSpeakerBars(speakers) {
+  const sid = document.getElementById("speakerId").value.trim() || "alice";
+  const rec = (speakers || []).find(s => s.speaker_id === sid);
+  const count = rec ? rec.samples_collected : 0;
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById("enr" + i).classList.toggle("done", count >= i);
+  }
+  document.getElementById("enrollStatus").textContent = rec
+    ? (rec.enrolled ? `Enrolled '${sid}' (${count}/3 verified). Ready for ASV + CM.` : `In progress: ${count}/3 verified samples for '${sid}'.`)
+    : `Not enrolled yet (0/3 verified samples for '${sid}').`;
+}
+
+async function clearSpeaker() {
+  const sid = document.getElementById("speakerId").value.trim() || "alice";
+  await fetch(`/api/speakers/${encodeURIComponent(sid)}`, { method: "DELETE" });
+  const r = await fetch("/api/speakers");
+  updateSpeakerBars((await r.json()).speakers);
+  log(`Cleared speaker '${sid}'`);
+}
+
+function encodeWavPcm16(floatSamples, sampleRate) {
+  // Preserve actual AudioContext sampleRate so server resamples with anti-aliasing if != 16 kHz
+  const sr = Math.round(sampleRate);
+  const pcm = new Int16Array(floatSamples.length);
+  for (let i = 0; i < floatSamples.length; i++) {
+    const s = Math.max(-1, Math.min(1, floatSamples[i] || 0));
+    pcm[i] = s < 0 ? s * 32768 : s * 32767;
+  }
+  const buf = new ArrayBuffer(44 + pcm.byteLength);
+  const v = new DataView(buf);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, "RIFF"); v.setUint32(4, 36 + pcm.byteLength, true); writeStr(8, "WAVE");
+  writeStr(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  writeStr(36, "data"); v.setUint32(40, pcm.byteLength, true);
+  new Uint8Array(buf, 44).set(new Uint8Array(pcm.buffer));
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function createAudioCtx16k() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  try {
+    return new Ctx({ sampleRate: 16000 });
+  } catch (_) {
+    return new Ctx();
+  }
+}
+
+async function captureMicWav(durationMs) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const ctx = createAudioCtx16k();
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks = [];
+  let total = 0;
+  proc.onaudioprocess = (e) => {
+    const data = e.inputBuffer.getChannelData(0);
+    chunks.push(new Float32Array(data));
+    total += data.length;
+    let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+    document.getElementById("vuBar").style.width = Math.min(100, Math.sqrt(sum / data.length) * 350) + "%";
+  };
+  src.connect(proc); proc.connect(ctx.destination);
+  await new Promise(r => setTimeout(r, durationMs));
+  proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+  const sr = ctx.sampleRate; await ctx.close();
+  document.getElementById("vuBar").style.width = "0%";
+  const merged = new Float32Array(total);
+  let offset = 0; for (const c of chunks) { merged.set(c, offset); offset += c.length; }
+  return encodeWavPcm16(merged, sr);
+}
+
+async function recordEnrollSample() {
+  const btn = document.getElementById("btnEnrollMic");
+  btn.disabled = true; btn.textContent = "Recording (3.5s)... Speak now!";
+  try {
+    const wav = await captureMicWav(3500);
+    btn.textContent = "Verifying Anti-Spoofing Gate...";
+    const fd = new FormData();
+    fd.append("file", wav, "enroll.wav");
+    fd.append("speaker_id", document.getElementById("speakerId").value.trim() || "alice");
+    const r = await fetch("/api/enroll", { method: "POST", body: fd });
+    const res = await r.json();
+    log(`Enroll [${res.accepted ? "PASS" : "BLOCKED"}]: ${res.message} (spoof=${res.spoof_llr}, replay=${res.replay_llr})`);
+    const sp = await (await fetch("/api/speakers")).json();
+    updateSpeakerBars(sp.speakers);
+    if (!res.accepted) alert("Enrollment Sample Rejected: " + res.message);
+  } catch (e) {
+    log(`Mic error: ${e}`);
+    alert("Microphone capture failed (ensure localhost or HTTPS): " + e);
+  } finally {
+    btn.disabled = false; btn.textContent = "Record 3.5s Voice Sample";
+  }
+}
+
+function pushWsConfig() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({
+    type: "config",
+    mode: document.getElementById("authMode").value,
+    speaker_id: document.getElementById("speakerId").value.trim() || "alice",
+    simulate_pstn: document.getElementById("simPstn").checked,
+    sample_rate: audioCtx ? Math.round(audioCtx.sampleRate) : 16000,
+  }));
+}
+
+async function stopLiveStream(reasonMsg) {
+  if (!ws && !mediaStream && !audioCtx) return;
+  if (ws) { ws.close(); ws = null; }
+  if (processor) { processor.disconnect(); processor = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  if (audioCtx) { await audioCtx.close(); audioCtx = null; }
+  const btn = document.getElementById("btnLiveMic");
+  btn.classList.remove("btn-live-on"); btn.classList.add("btn-primary");
+  btn.textContent = "Start Live Mic Stream (500ms hops)";
+  document.getElementById("vuBar").style.width = "0%";
+  if (reasonMsg) log(reasonMsg);
+}
+
+async function toggleLiveStream() {
+  const btn = document.getElementById("btnLiveMic");
+  if (ws) {
+    await stopLiveStream("Stopped live stream (RAM buffer zeroized).");
+    return;
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    audioCtx = createAudioCtx16k();
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/ws/stream`);
+    ws.onopen = () => {
+      pushWsConfig();
+      log(`Live WebSocket stream active @ ${Math.round(audioCtx.sampleRate)} Hz (2.0s voiced window, 500ms hops)...`);
+      const src = audioCtx.createMediaStreamSource(mediaStream);
+      processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = (e) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const input = e.inputBuffer.getChannelData(0);
+        let sum = 0; for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+        document.getElementById("vuBar").style.width = Math.min(100, Math.sqrt(sum / input.length) * 350) + "%";
+        const pcm = new Int16Array(input.length);
+        for (let i = 0; i < input.length; i++) {
+          const s = Math.max(-1, Math.min(1, input[i] || 0));
+          pcm[i] = s < 0 ? s * 32768 : s * 32767;
+        }
+        ws.send(pcm.buffer);
+      };
+      src.connect(processor); processor.connect(audioCtx.destination);
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "decision" && !activeChallengeId) renderDecision(msg.payload);
+      else if (msg.type === "error") log(`WS error: ${msg.detail}`);
+    };
+    ws.onclose = () => { ws = null; };
+    btn.classList.remove("btn-primary"); btn.classList.add("btn-live-on");
+    btn.textContent = "Stop Live Mic Stream";
+  } catch (e) {
+    log(`Live stream failed: ${e}`);
+    alert("Could not start live mic stream: " + e);
+  }
+}
+
+async function uploadFile() {
+  const f = document.getElementById("audioUpload").files[0];
+  if (!f) return alert("Select an audio file first.");
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("mode", document.getElementById("authMode").value);
+  fd.append("speaker_id", document.getElementById("speakerId").value.trim() || "alice");
+  fd.append("simulate_pstn", document.getElementById("simPstn").checked);
+  log(`Analyzing uploaded file '${f.name}'...`);
+  const r = await fetch("/api/analyze-file", { method: "POST", body: fd });
+  const d = await r.json();
+  if (!r.ok) return alert(d.detail || "Upload failed");
+  renderDecision(d);
+}
+
+async function runAttack(kind) {
+  const fd = new FormData();
+  fd.append("speaker_id", document.getElementById("speakerId").value.trim() || "alice");
+  fd.append("mode", document.getElementById("authMode").value);
+  log(`Running demo scenario: ${kind}...`);
+  const r = await fetch(`/api/demo-attack/${kind}`, { method: "POST", body: fd });
+  const d = await r.json();
+  if (!r.ok) return alert(d.detail || "Scenario failed");
+
+  if (d.audio_data_uri) {
+    document.getElementById("attackAudioWrap").style.display = "block";
+    document.getElementById("attackAudioLabel").textContent = d.label;
+    const player = document.getElementById("attackPlayer");
+    player.src = d.audio_data_uri;
+  }
+  if (kind === "poison_enroll") {
+    const er = d.enrollment_result;
+    log(`Poison Enroll [${er.accepted ? "ACCEPTED" : "BLOCKED"}]: ${er.message} (${er.reason_codes.join(", ")})`);
+    document.getElementById("decBanner").className = "decision-banner " + (er.accepted ? "ALLOW" : "DENY");
+    document.getElementById("decTitle").textContent = er.accepted ? "ENROLL ACCEPTED" : "ENROLLMENT POISON BLOCKED";
+    document.getElementById("decSummary").textContent = er.message;
+    document.getElementById("decConf").textContent = `LLR ${er.spoof_llr}`;
+    renderReasons(er.reason_codes);
+    return;
+  }
+  renderDecision(d.decision);
+}
+
+function llrToPct(llr) { return Math.max(2, Math.min(98, ((llr + 4) / 8) * 100)); }
+
+function renderReasons(codes) {
+  const el = document.getElementById("reasonCodes");
+  const pills = (codes || []).map(c => {
+    const span = document.createElement("span");
+    const cls = c.includes("VERIFIED") ? "ok" : (c.includes("DENY") || c.includes("BLOCKED") || c.includes("DETECTED") || c.includes("ARTIFACT") || c.includes("MISMATCH") || c.includes("VETO") || c.includes("ADVERSARIAL")) ? "bad" : "warn";
+    span.className = `reason ${cls}`;
+    span.textContent = c;
+    return span;
+  });
+  el.replaceChildren(...pills);
+}
+
+function renderDecision(d) {
+  lastDecisionId = d.decision_id;
+  document.getElementById("btnForensics").disabled = false;
+  document.getElementById("decBanner").className = "decision-banner " + d.decision;
+  document.getElementById("decTitle").textContent = d.decision.replaceAll("_", " ");
+  document.getElementById("decSummary").textContent = (d.demo_label ? `[${d.demo_label}] ` : "") + d.explainability.summary;
+  document.getElementById("decConf").textContent = (d.confidence * 100).toFixed(1) + "%";
+
+  document.getElementById("channelChip").textContent = `${d.channel.class} (${d.channel.effective_bandwidth_hz} Hz)`;
+  document.getElementById("latencyChip").textContent = `${d.window.processing_latency_ms} ms`;
+
+  const s = d.scores;
+  document.getElementById("mSpoof").textContent = `${s.spoof_llr >= 0 ? "+" : ""}${s.spoof_llr.toFixed(2)}`;
+  document.getElementById("bSpoof").style.width = llrToPct(s.spoof_llr) + "%";
+  document.getElementById("bSpoof").style.background = s.spoof_llr >= 0 ? "var(--allow)" : "var(--deny)";
+
+  document.getElementById("mCmPair").textContent = `${s.cm1_xlsr_llr.toFixed(2)} / ${s.cm2_secondary_llr.toFixed(2)}`;
+  document.getElementById("mCmProb").textContent = `p_bona: ${(s.cm1_bonafide_prob*100).toFixed(0)}% / ${(s.cm2_bonafide_prob*100).toFixed(0)}%`;
+  document.getElementById("bCm1").style.width = (s.cm1_bonafide_prob * 100) + "%";
+  document.getElementById("bCm1").style.background = s.cm1_bonafide_prob >= 0.5 ? "var(--allow)" : "var(--deny)";
+
+  if (s.asv_cosine !== null && s.asv_cosine !== undefined) {
+    document.getElementById("mAsv").textContent = (s.asv_cosine * 100).toFixed(1) + "%";
+    document.getElementById("mAsvSub").textContent = `LLR ${s.asv_llr >= 0 ? "+" : ""}${s.asv_llr.toFixed(2)} (${d.speaker_id})`;
+    document.getElementById("bAsv").style.width = Math.max(0, Math.min(100, s.asv_cosine * 100)) + "%";
+    document.getElementById("bAsv").style.background = s.asv_llr >= 0 ? "var(--accent)" : "var(--deny)";
+  } else {
+    document.getElementById("mAsv").textContent = "CM-Only";
+    document.getElementById("mAsvSub").textContent = "Enroll speaker for ASV";
+    document.getElementById("bAsv").style.width = "0%";
+  }
+
+  document.getElementById("mReplay").textContent = `${s.replay_llr >= 0 ? "+" : ""}${s.replay_llr.toFixed(2)}`;
+  document.getElementById("mReplaySub").textContent = `Tilt ${s.replay_cues.spectral_tilt_db}dB · Sub ${s.replay_cues.sub_bass_ratio_db}dB · Comb ${s.replay_cues.comb_reflection_ratio}x`;
+  document.getElementById("bReplay").style.width = llrToPct(s.replay_llr) + "%";
+  document.getElementById("bReplay").style.background = s.replay_llr >= 0 ? "var(--allow)" : "var(--deny)";
+
+  document.getElementById("mChan").textContent = `${d.channel.class}`;
+  document.getElementById("mChanSub").textContent = `f99=${d.channel.effective_bandwidth_hz}Hz · SNR=${d.channel.snr_db}dB`;
+
+  document.getElementById("mPur").textContent = s.purification_ran ? `Δ=${s.purification_delta.toFixed(2)}` : "Skipped";
+  document.getElementById("mPurSub").textContent = `SSL OOD=${s.ood_distance.toFixed(3)} · ${s.purification_ran ? "Dual-View Ran" : "Clear Margin"}`;
+
+  renderReasons(d.explainability.reason_codes);
+
+  if (d.spectrogram_b64) {
+    const img = document.getElementById("specImg");
+    img.src = d.spectrogram_b64; img.style.display = "block";
+    document.getElementById("specPlaceholder").style.display = "none";
+    document.getElementById("specMeta").textContent = `Voiced: ${d.window.voiced_duration_ms}ms · Hop #${d.window.hop_index}`;
+  }
+
+  const lbox = document.getElementById("livenessBox");
+  if (d.step_up && d.step_up.required && d.step_up.challenge_id) {
+    activeChallengeId = d.step_up.challenge_id;
+    challengeIssuedAt = performance.now();
+    document.getElementById("livenessPrompt").textContent = d.step_up.prompt_text;
+    document.getElementById("livenessStatus").textContent = "Speak the phrase above into your mic to pass Step-Up Active Liveness.";
+    lbox.style.display = "block";
+    // Pause live stream so subsequent 500ms hops do not overwrite this challenge
+    stopLiveStream("Paused live stream for Step-Up Active Liveness challenge.");
+  } else {
+    activeChallengeId = null;
+    lbox.style.display = "none";
+  }
+
+  log(`Decision=${d.decision} | spoof=${s.spoof_llr} | replay=${s.replay_llr} | asv=${s.asv_cosine ?? "n/a"} | ${d.window.processing_latency_ms}ms`);
+}
+
+async function issueFreshChallenge() {
+  const fd = new FormData();
+  fd.append("speaker_id", document.getElementById("speakerId").value.trim() || "alice");
+  const r = await fetch("/api/liveness/challenge", { method: "POST", body: fd });
+  const c = await r.json();
+  activeChallengeId = c.challenge_id;
+  challengeIssuedAt = performance.now();
+  document.getElementById("livenessPrompt").textContent = c.prompt_text;
+}
+
+async function recordLivenessReply() {
+  if (!activeChallengeId) return;
+  await stopLiveStream();
+  const btn = document.getElementById("btnRecordLiveness");
+  const challengeId = activeChallengeId;
+  const clickDelayMs = challengeIssuedAt ? Math.max(0, Math.round(performance.now() - challengeIssuedAt)) : 0;
+  btn.disabled = true; btn.textContent = "Recording Challenge Reply (4.5s)...";
+  try {
+    const wav = await captureMicWav(4500);
+    btn.textContent = "Verifying w/ Whisper + ASV...";
+    const fd = new FormData();
+    fd.append("file", wav, "liveness.wav");
+    fd.append("challenge_id", challengeId);
+    fd.append("speaker_id", document.getElementById("speakerId").value.trim() || "alice");
+    fd.append("onset_ms", String(clickDelayMs));
+    const r = await fetch("/api/liveness/verify", { method: "POST", body: fd });
+    const res = await r.json();
+    activeChallengeId = null;
+    document.getElementById("livenessStatus").textContent =
+      `Heard: "${res.transcript}" | WER=${res.word_error_rate} | Onset=${res.onset_latency_ms}ms | Cross-ASV=${res.cross_turn_asv_cosine ?? "n/a"} -> ${res.decision}`;
+    document.getElementById("decBanner").className = "decision-banner " + res.decision;
+    document.getElementById("decTitle").textContent = res.passed ? "ALLOW (LIVENESS VERIFIED)" : "DENY (LIVENESS FAILED)";
+    document.getElementById("decSummary").textContent = `Whisper heard "${res.transcript}" vs expected "${res.expected_phrase}" (WER=${res.word_error_rate}, ${res.processing_latency_ms}ms).`;
+    renderReasons(res.reason_codes);
+    log(`Active Liveness -> ${res.decision} (WER=${res.word_error_rate}, transcript="${res.transcript}")`);
+    if (res.passed) document.getElementById("livenessBox").style.display = "none";
+  } catch (e) {
+    alert("Liveness mic error: " + e);
+  } finally {
+    btn.disabled = false; btn.textContent = "Speak Challenge Reply (4.5s)";
+  }
+}
+
+function openForensics() {
+  if (!lastDecisionId) return;
+  window.open(`/api/forensics/${encodeURIComponent(lastDecisionId)}`, "_blank");
+}
+
+fetchHealth();
+</script>
+</body>
+</html>
