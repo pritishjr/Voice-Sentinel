@@ -1,16 +1,44 @@
 [project]
 name = "voice-sentinel"
 version = "0.1.0"
-description = "Add your description here"
+description = "Anti-Spoofing Voice Biometric Authenticator — Live Demo MVP"
 readme = "README.md"
 authors = [
     { name = "pritishjr", email = "pritishjr.personal@gmail.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "edge-tts>=7.0.0",
+    "fastapi>=0.115.0",
+    "huggingface-hub>=0.29.0",
+    "numpy>=2.0.0",
+    "pydantic>=2.10.0",
+    "python-multipart>=0.0.20",
+    "scipy>=1.14.0",
+    "silero-vad>=5.1.2",
+    "soundfile>=0.13.0",
+    "torch==2.6.0",
+    "transformers>=4.49.0",
+    "uvicorn[standard]>=0.34.0",
+    "websockets>=14.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=8.3.0",
+]
 
 [project.scripts]
 voice-sentinel = "voice_sentinel:main"
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
 
 [build-system]
 requires = ["uv_build>=0.12.6,<0.13.0"]
