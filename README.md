@@ -15,9 +15,9 @@ It protects high-risk voice flows against AI voice cloning, neural TTS, physical
    - **Test-Time Adversarial Purification:** Conditional dual-view jitter + G.711 companding check on gray-zone or disagreement windows.
 3. **4-State Decision Engine with Hard Tandem Veto**: Emits `ALLOW`, `STEP_UP_LIVENESS`, `DENY`, or `INDETERMINATE_RETRY` with structured reason codes. A high speaker-match score can never override a failed spoof or replay gate.
 4. **Risk-Triggered Active Liveness**: On uncertain or degraded narrowband calls, issues an expiring randomized plosive/digit phrase verified via `openai/whisper-base.en` (WER, onset latency, passive CM/replay re-check, and cross-turn ASV continuity).
-5. **Ephemeral Privacy & Forensics**: Audio stays in zeroizable RAM ring buffers; on-demand printable HTML forensic reports include calibrated LLR breakdowns and pure-NumPy/zlib PNG spectrograms.
+5. **Ephemeral Privacy & Forensics**: Streaming audio stays in zeroizable RAM ring buffers; enrolled demo speaker centroids persist across restarts in `.demo_cache/speakers.npz`; on-demand printable HTML forensic reports include calibrated LLR breakdowns and pure-NumPy/zlib PNG spectrograms.
 
-Measured on an **NVIDIA H100 NVL**: `~1.13 GB` VRAM, `93–139 ms` hot-path latency (`<500 ms` SLA), `~2.6 GB` cached Hugging Face weights.
+Measured on an **NVIDIA H100 NVL**: `1.13–1.20 GB` VRAM, `71.6 ms` p95 CM-only / `88.5 ms` p95 enrolled `ASV+CM` (`<500 ms` SLA), `~3.6 GB` cached Hugging Face weights.
 
 ## Quickstart
 
@@ -64,7 +64,7 @@ src/voice_sentinel/
 │   └── engine.py             # Frozen FP16 XLS-R / Wav2Vec2 / WavLM-SV / Whisper runner
 ├── decision/
 │   ├── fusion.py             # Channel-calibrated LLR SASV fusion & 4-state Hard Tandem Veto
-│   ├── enrollment.py         # CM- and replay-gated 3-sample in-memory enrollment
+│   ├── enrollment.py         # CM- and replay-gated 3-sample enrollment (persisted to .demo_cache/speakers.npz)
 │   └── liveness.py           # Expiring Whisper Active Liveness & cross-turn ASV check
 ├── demo/
 │   ├── attack_pack.py        # One-click neural TTS, replay, PSTN & adversarial clip generator
@@ -74,14 +74,20 @@ src/voice_sentinel/
     └── static/index.html     # Dark-mode Live Security Console UI
 tests/
 └── test_pipeline.py          # Unit and FastAPI REST/WebSocket security tests
+hf_space/
+├── index.html                # Standalone static Hugging Face Space interactive showcase
+├── demo_data.json            # Pre-computed H100 telemetry & audio bundle (1.4 MB)
+└── README.md                 # Static Space metadata
 ```
 
-## Tests
+## Tests & Lint
 
 ```bash
+uv run ruff check src tests
+uv run ruff format --check src tests
 uv run pytest -v
 ```
 
 ## Note on Scope & Model Provenance
 
-This repository is a self-contained **live demo** (in-memory enrollment and forensic cache; no database or always-on infrastructure). Before any commercial production deployment, verify explicit Apache-2.0/MIT training-data provenance for community Hugging Face anti-spoofing checkpoints and fit channel LLR calibration tables on your target telephony distribution.
+This repository is a self-contained **live demo** (unencrypted local `.demo_cache/speakers.npz` for restart resilience and in-memory forensic cache; no database or always-on infrastructure). Before any commercial production deployment, replace local `.npz` storage with an AES-256-GCM database, verify explicit Apache-2.0/MIT training-data provenance for community Hugging Face anti-spoofing checkpoints, and fit channel LLR calibration tables on your target telephony distribution.
