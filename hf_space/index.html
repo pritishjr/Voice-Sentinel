@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Voice Sentinel — Anti-Spoofing Voice Biometric Authenticator</title>
+<style>
+  :root {
+    --bg: #0b0f17; --card: #121826; --card2: #182032; --border: #263148;
+    --text: #e6edf3; --muted: #8b9bb4; --accent: #38bdf8;
+    --allow: #22c55e; --deny: #ef4444; --stepup: #f59e0b; --retry: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; background: var(--card); border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: 0.02em; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--allow); box-shadow: 0 0 10px var(--allow); }
+  .pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { background: var(--card2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; font-size: 12px; color: var(--muted); }
+  .chip strong { color: var(--text); }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 18px; padding: 18px 22px; max-width: 1380px; margin: 0 auto; }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 10px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .scenario-list { display: flex; flex-direction: column; gap: 8px; }
+  .sc-btn { text-align: left; width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; cursor: pointer; transition: 0.15s; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .sc-btn:hover { border-color: var(--accent); background: #1e2940; }
+  .sc-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: #1a253b; }
+  .sc-title { font-size: 13px; font-weight: 700; }
+  .sc-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .tag { font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 999px; white-space: nowrap; }
+  .tag.ALLOW { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid var(--allow); }
+  .tag.DENY { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid var(--deny); }
+  .tag.STEP_UP_LIVENESS { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid var(--stepup); }
+  button.action { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 13px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.15s; }
+  button.action:hover { border-color: var(--accent); background: #1e2940; }
+  button.action:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.warn { background: #78350f; border-color: #f59e0b; color: #fde68a; }
+  button.warn:hover { background: #92400e; }
+  .decision-banner { border-radius: 12px; padding: 16px 18px; border: 2px solid var(--border); background: var(--card2); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .decision-banner.ALLOW { border-color: var(--allow); background: rgba(34,197,94,0.12); }
+  .decision-banner.DENY { border-color: var(--deny); background: rgba(239,68,68,0.14); }
+  .decision-banner.STEP_UP_LIVENESS { border-color: var(--stepup); background: rgba(245,158,11,0.14); }
+  .dec-title { font-size: 25px; font-weight: 900; letter-spacing: 0.03em; }
+  .dec-sub { font-size: 13px; color: var(--muted); margin-top: 4px; max-width: 620px; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 680px) { .metrics { grid-template-columns: 1fr 1fr; } }
+  .metric { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 11px; }
+  .metric .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric .val { font-size: 19px; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }
+  .metric .sub { font-size: 11px; color: var(--muted); }
+  .bar-bg { height: 6px; border-radius: 4px; background: var(--bg); overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.25s; background: var(--accent); }
+  .reason { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-family: ui-monospace, monospace; background: #1e293b; border: 1px solid #334155; color: #93c5fd; margin: 2px 4px 2px 0; }
+  .reason.bad { background: rgba(239,68,68,0.16); border-color: #ef4444; color: #fca5a5; }
+  .reason.warn { background: rgba(245,158,11,0.16); border-color: #f59e0b; color: #fde68a; }
+  .reason.ok { background: rgba(34,197,94,0.16); border-color: #22c55e; color: #86efac; }
+  .spec-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 6px; display: none; image-rendering: auto; max-height: 185px; object-fit: fill; }
+  .liveness-box { border: 2px solid var(--stepup); background: rgba(245,158,11,0.1); border-radius: 10px; padding: 13px; margin-bottom: 14px; display: none; }
+  .prompt-phrase { font-size: 16px; font-weight: 800; color: #fde68a; margin: 8px 0; padding: 9px; background: var(--bg); border-radius: 8px; border: 1px dashed var(--stepup); }
+  .bench-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bench-cell { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+  .bench-cell .k { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+  .bench-cell .v { font-size: 16px; font-weight: 800; color: var(--text); margin-top: 2px; }
+  audio { width: 100%; height: 34px; margin-top: 6px; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    VOICE SENTINEL
+    <span style="font-weight:400;color:var(--muted);font-size:12px;">Interactive H100 Trace Showcase</span>
+  </div>
+  <div class="pills">
+    <span class="chip">Captured On: <strong id="gpuChip">NVIDIA H100 NVL</strong></span>
+    <span class="chip">Channel: <strong id="channelChip">WB_16k</strong></span>
+    <span class="chip">Hot-Path Latency: <strong id="latencyChip">— ms</strong></span>
+    <a class="chip" href="https://github.com/pritishjr/Voice-Sentinel" target="_blank" rel="noopener">GitHub Repo ↗</a>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: SCENARIOS + AUDIO + BENCHMARKS -->
+  <div>
+    <div class="panel">
+      <h2>1. Select Live-Captured Scenario</h2>
+      <div class="scenario-list" id="scenarioList"></div>
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:11px;color:var(--muted);" id="audioCaption">Listen to evaluated audio:</div>
+        <audio id="audioPlayer" controls></audio>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>2. Verified H100 + ASVspoof 5 Benchmarks</h2>
+      <div class="bench-grid" id="benchGrid"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px;">
+        Zero neural training · $0 OSS stack · Real pre-computed H100 FP16 traces served statically (0 ms cold start).
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: TELEMETRY DASHBOARD -->
+  <div>
+    <div class="decision-banner" id="decBanner">
+      <div>
+        <div class="dec-title" id="decTitle">LOADING SCENARIOS...</div>
+        <div class="dec-sub" id="decSummary">Loading real H100 Voice Sentinel telemetry.</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:24px;font-weight:800;" id="decConf">—</div>
+        <button class="action" id="btnForensics" disabled onclick="openForensics()" style="margin-top:6px;">Open Forensic Report</button>
+      </div>
+    </div>
+
+    <div class="liveness-box" id="livenessBox">
+      <strong style="color:#fde68a;font-size:13px;">RISK-TRIGGERED STEP-UP ACTIVE LIVENESS</strong>
+      <div class="prompt-phrase" id="livenessPrompt">—</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button class="action warn" id="btnRunLiveness" onclick="showLivenessVerification()">Run Whisper Active Liveness Verification</button>
+        <span style="font-size:12px;color:var(--muted);" id="livenessStatus">Verifies spoken phrase (Whisper), onset latency, CM/replay, and cross-turn ASV match.</span>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">Composite Spoof LLR</div>
+        <div class="val" id="mSpoof">—</div>
+        <div class="sub">Positive = Bonafide Human</div>
+        <div class="bar-bg"><div class="bar-fill" id="bSpoof" style="width:50%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">CM1 (XLS-R 300M) / CM2</div>
+        <div class="val" id="mCmPair">—</div>
+        <div class="sub" id="mCmProb">Bonafide Probabilities</div>
+        <div class="bar-bg"><div class="bar-fill" id="bCm1" style="width:50%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">ASV Speaker Match</div>
+        <div class="val" id="mAsv">—</div>
+        <div class="sub" id="mAsvSub">WavLM-Base+ Cosine</div>
+        <div class="bar-bg"><div class="bar-fill" id="bAsv" style="width:0%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">Physical Replay DSP LLR</div>
+        <div class="val" id="mReplay">—</div>
+        <div class="sub" id="mReplaySub">Tilt / Sub-bass / Comb / THD</div>
+        <div class="bar-bg"><div class="bar-fill" id="bReplay" style="width:50%"></div></div>
+      </div>
+      <div class="metric">
+        <div class="label">Bandwidth (f99) & SNR</div>
+        <div class="val" id="mChan">—</div>
+        <div class="sub" id="mChanSub">Channel Calibration Bucket</div>
+      </div>
+      <div class="metric">
+        <div class="label">Purification & OOD</div>
+        <div class="val" id="mPur">—</div>
+        <div class="sub" id="mPurSub">Dual-View Delta / SSL OOD</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Explainability & Reason Codes</h2>
+      <div id="reasonCodes"></div>
+    </div>
+
+    <div class="panel">
+      <h2>STFT Log-Power Spectrogram & Anomaly Windows <span style="font-weight:400;color:var(--muted);" id="specMeta"></span></h2>
+      <img id="specImg" class="spec-img" alt="Spectrogram" />
+      <div id="specPlaceholder" style="font-size:12px;color:var(--muted);padding:18px;text-align:center;">No spectrogram for enrollment rejection trace.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+const ORDER = ["genuine_human", "synthetic_clone", "physical_replay", "pstn_8khz", "adversarial", "poison_enroll"];
+let DEMO = null;
+let currentKey = null;
+let currentForensicHtml = null;
+
+function llrToPct(llr) { return Math.max(2, Math.min(98, ((llr + 4) / 8) * 100)); }
+
+function renderReasons(codes) {
+  const el = document.getElementById("reasonCodes");
+  const pills = (codes || []).map(c => {
+    const span = document.createElement("span");
+    const cls = c.includes("VERIFIED") ? "ok" : (c.includes("DENY") || c.includes("BLOCKED") || c.includes("DETECTED") || c.includes("ARTIFACT") || c.includes("MISMATCH") || c.includes("VETO") || c.includes("ADVERSARIAL")) ? "bad" : "warn";
+    span.className = `reason ${cls}`;
+    span.textContent = c;
+    return span;
+  });
+  el.replaceChildren(...pills);
+}
+
+function renderBenchmarks(b) {
+  const items = [
+    ["ASV+CM p95 Latency", `${b.asv_cm_p95_ms} ms`],
+    ["Peak GPU VRAM", `${b.peak_vram_gb.toFixed(2)} GB`],
+    ["ASVspoof 5 Spoof Intercept", `${b.asvspoof5_spoof_interception_pct}%`],
+    ["Hard Tandem Veto (Replay)", `${b.tandem_veto_pct}%`],
+    ["Replay DSP ROC-AUC", `${b.replay_dsp_auc_pct}%`],
+    ["8 kHz PSTN Detection", `${b.nb8k_acc_pct}%`],
+  ];
+  const grid = document.getElementById("benchGrid");
+  grid.replaceChildren(...items.map(([k, v]) => {
+    const cell = document.createElement("div");
+    cell.className = "bench-cell";
+    const kd = document.createElement("div"); kd.className = "k"; kd.textContent = k;
+    const vd = document.createElement("div"); vd.className = "v"; vd.textContent = v;
+    cell.append(kd, vd);
+    return cell;
+  }));
+}
+
+function renderScenarioButtons(scenarios) {
+  const list = document.getElementById("scenarioList");
+  const btns = ORDER.filter(k => scenarios[k]).map(k => {
+    const sc = scenarios[k];
+    const badge = sc.kind === "decision" ? sc.decision.decision : (sc.enrollment_result.accepted ? "ALLOW" : "DENY");
+    const btn = document.createElement("button");
+    btn.className = "sc-btn";
+    btn.dataset.key = k;
+    btn.onclick = () => selectScenario(k);
+
+    const left = document.createElement("div");
+    const t = document.createElement("div"); t.className = "sc-title"; t.textContent = sc.title;
+    const s = document.createElement("div"); s.className = "sc-sub"; s.textContent = sc.subtitle;
+    left.append(t, s);
+
+    const tag = document.createElement("span");
+    tag.className = `tag ${badge}`;
+    tag.textContent = badge === "STEP_UP_LIVENESS" ? "STEP-UP" : badge;
+    btn.append(left, tag);
+    return btn;
+  });
+  list.replaceChildren(...btns);
+}
+
+function selectScenario(key) {
+  currentKey = key;
+  const sc = DEMO.scenarios[key];
+  document.querySelectorAll(".sc-btn").forEach(b => b.classList.toggle("active", b.dataset.key === key));
+
+  const player = document.getElementById("audioPlayer");
+  player.src = sc.audio_data_uri;
+  document.getElementById("audioCaption").textContent = `Audio sample — ${sc.title}:`;
+  document.getElementById("livenessBox").style.display = "none";
+
+  if (sc.kind === "enrollment") {
+    const er = sc.enrollment_result;
+    currentForensicHtml = null;
+    document.getElementById("btnForensics").disabled = true;
+    document.getElementById("decBanner").className = "decision-banner " + (er.accepted ? "ALLOW" : "DENY");
+    document.getElementById("decTitle").textContent = er.accepted ? "ENROLLMENT ACCEPTED" : "ENROLLMENT POISON BLOCKED";
+    document.getElementById("decSummary").textContent = er.message;
+    document.getElementById("decConf").textContent = `LLR ${er.spoof_llr}`;
+    document.getElementById("channelChip").textContent = "WB_16k";
+    document.getElementById("latencyChip").textContent = `${er.processing_latency_ms} ms`;
+
+    document.getElementById("mSpoof").textContent = `${er.spoof_llr >= 0 ? "+" : ""}${er.spoof_llr.toFixed(2)}`;
+    document.getElementById("bSpoof").style.width = llrToPct(er.spoof_llr) + "%";
+    document.getElementById("bSpoof").style.background = er.spoof_llr >= 0 ? "var(--allow)" : "var(--deny)";
+    document.getElementById("mCmPair").textContent = "CM Gate";
+    document.getElementById("mCmProb").textContent = `p_bona: ${(er.cm1_bonafide_prob*100).toFixed(0)}% / ${(er.cm2_bonafide_prob*100).toFixed(0)}%`;
+    document.getElementById("bCm1").style.width = (er.cm1_bonafide_prob * 100) + "%";
+    document.getElementById("bCm1").style.background = "var(--deny)";
+    document.getElementById("mAsv").textContent = "Gated";
+    document.getElementById("mAsvSub").textContent = "Blocked before voiceprint save";
+    document.getElementById("bAsv").style.width = "0%";
+    document.getElementById("mReplay").textContent = `${er.replay_llr >= 0 ? "+" : ""}${er.replay_llr.toFixed(2)}`;
+    document.getElementById("bReplay").style.width = llrToPct(er.replay_llr) + "%";
+    document.getElementById("bReplay").style.background = "var(--allow)";
+    document.getElementById("mChan").textContent = "Enrollment";
+    document.getElementById("mChanSub").textContent = `Collected ${er.samples_collected}/${er.samples_required}`;
+    document.getElementById("mPur").textContent = "N/A";
+    document.getElementById("mPurSub").textContent = "Passive CM gate rejected";
+    renderReasons(er.reason_codes);
+    document.getElementById("specImg").style.display = "none";
+    document.getElementById("specPlaceholder").style.display = "block";
+    document.getElementById("specMeta").textContent = "";
+    return;
+  }
+
+  const d = sc.decision;
+  const s = d.scores;
+  currentForensicHtml = sc.forensic_html || null;
+  document.getElementById("btnForensics").disabled = !currentForensicHtml;
+  document.getElementById("decBanner").className = "decision-banner " + d.decision;
+  document.getElementById("decTitle").textContent = d.decision.replaceAll("_", " ");
+  document.getElementById("decSummary").textContent = d.explainability.summary;
+  document.getElementById("decConf").textContent = (d.confidence * 100).toFixed(1) + "%";
+
+  document.getElementById("channelChip").textContent = `${d.channel.class} (${d.channel.effective_bandwidth_hz} Hz)`;
+  document.getElementById("latencyChip").textContent = `${d.window.processing_latency_ms} ms`;
+
+  document.getElementById("mSpoof").textContent = `${s.spoof_llr >= 0 ? "+" : ""}${s.spoof_llr.toFixed(2)}`;
+  document.getElementById("bSpoof").style.width = llrToPct(s.spoof_llr) + "%";
+  document.getElementById("bSpoof").style.background = s.spoof_llr >= 0 ? "var(--allow)" : "var(--deny)";
+
+  document.getElementById("mCmPair").textContent = `${s.cm1_xlsr_llr.toFixed(2)} / ${s.cm2_secondary_llr.toFixed(2)}`;
+  document.getElementById("mCmProb").textContent = `p_bona: ${(s.cm1_bonafide_prob*100).toFixed(0)}% / ${(s.cm2_bonafide_prob*100).toFixed(0)}%`;
+  document.getElementById("bCm1").style.width = (s.cm1_bonafide_prob * 100) + "%";
+  document.getElementById("bCm1").style.background = s.cm1_bonafide_prob >= 0.5 ? "var(--allow)" : "var(--deny)";
+
+  if (s.asv_cosine !== null && s.asv_cosine !== undefined) {
+    document.getElementById("mAsv").textContent = (s.asv_cosine * 100).toFixed(1) + "%";
+    document.getElementById("mAsvSub").textContent = `LLR ${s.asv_llr >= 0 ? "+" : ""}${s.asv_llr.toFixed(2)} (${d.speaker_id})`;
+    document.getElementById("bAsv").style.width = Math.max(0, Math.min(100, s.asv_cosine * 100)) + "%";
+    document.getElementById("bAsv").style.background = s.asv_llr >= 0 ? "var(--accent)" : "var(--deny)";
+  } else {
+    document.getElementById("mAsv").textContent = "CM-Only";
+    document.getElementById("mAsvSub").textContent = "Unenrolled screening mode";
+    document.getElementById("bAsv").style.width = "0%";
+  }
+
+  document.getElementById("mReplay").textContent = `${s.replay_llr >= 0 ? "+" : ""}${s.replay_llr.toFixed(2)}`;
+  document.getElementById("mReplaySub").textContent = `Tilt ${s.replay_cues.spectral_tilt_db}dB · Sub ${s.replay_cues.sub_bass_ratio_db}dB · Comb ${s.replay_cues.comb_reflection_ratio}`;
+  document.getElementById("bReplay").style.width = llrToPct(s.replay_llr) + "%";
+  document.getElementById("bReplay").style.background = s.replay_llr >= 0 ? "var(--allow)" : "var(--deny)";
+
+  document.getElementById("mChan").textContent = d.channel.class;
+  document.getElementById("mChanSub").textContent = `f99=${d.channel.effective_bandwidth_hz}Hz · SNR=${d.channel.snr_db}dB`;
+
+  document.getElementById("mPur").textContent = s.purification_ran ? `Δ=${s.purification_delta.toFixed(2)}` : "Skipped";
+  document.getElementById("mPurSub").textContent = `SSL OOD=${s.ood_distance.toFixed(3)} · ${s.purification_ran ? "Dual-View Ran" : "Clear Margin"}`;
+
+  renderReasons(d.explainability.reason_codes);
+
+  if (d.spectrogram_b64) {
+    const img = document.getElementById("specImg");
+    img.src = d.spectrogram_b64; img.style.display = "block";
+    document.getElementById("specPlaceholder").style.display = "none";
+    document.getElementById("specMeta").textContent = `Voiced: ${d.window.voiced_duration_ms}ms`;
+  } else {
+    document.getElementById("specImg").style.display = "none";
+    document.getElementById("specPlaceholder").style.display = "block";
+  }
+
+  if (d.step_up && d.step_up.required && sc.liveness_verify) {
+    document.getElementById("livenessPrompt").textContent = d.step_up.prompt_text;
+    document.getElementById("livenessStatus").textContent = "Click to replay the caller's live response through Whisper ASR + cross-turn ASV check.";
+    document.getElementById("livenessBox").style.display = "block";
+  }
+}
+
+function showLivenessVerification() {
+  const sc = DEMO.scenarios[currentKey];
+  if (!sc || !sc.liveness_verify) return;
+  const res = sc.liveness_verify;
+  if (sc.liveness_reply_audio_uri) {
+    const player = document.getElementById("audioPlayer");
+    player.src = sc.liveness_reply_audio_uri;
+    document.getElementById("audioCaption").textContent = "Caller's spoken Active Liveness reply:";
+  }
+  document.getElementById("livenessStatus").textContent =
+    `Whisper heard: "${res.transcript}" | WER=${res.word_error_rate} | Onset=${res.onset_latency_ms}ms | Cross-ASV=${res.cross_turn_asv_cosine} -> ${res.decision}`;
+  document.getElementById("decBanner").className = "decision-banner " + res.decision;
+  document.getElementById("decTitle").textContent = res.passed ? "ALLOW (LIVENESS VERIFIED)" : "DENY (LIVENESS FAILED)";
+  document.getElementById("decSummary").textContent = `Step-Up Active Liveness passed via Whisper-Base.en (${res.processing_latency_ms} ms) + cross-turn ASV continuity (${(res.cross_turn_asv_cosine*100).toFixed(1)}%).`;
+  renderReasons(res.reason_codes);
+}
+
+function openForensics() {
+  if (!currentForensicHtml) return;
+  const sc = DEMO.scenarios[currentKey];
+  const spec = sc && sc.decision && sc.decision.spectrogram_b64 ? sc.decision.spectrogram_b64 : "";
+  const fullHtml = currentForensicHtml.replace("__SPEC__", spec);
+  const blob = new Blob([fullHtml], { type: "text/html" });
+  window.open(URL.createObjectURL(blob), "_blank", "noopener");
+}
+
+async function init() {
+  const r = await fetch("./demo_data.json");
+  DEMO = await r.json();
+  document.getElementById("gpuChip").textContent = `${DEMO.meta.gpu} (${DEMO.meta.vram_gb} GB VRAM)`;
+  renderBenchmarks(DEMO.meta.benchmarks);
+  renderScenarioButtons(DEMO.scenarios);
+  selectScenario("physical_replay");
+}
+
+init();
+</script>
+</body>
+</html>
