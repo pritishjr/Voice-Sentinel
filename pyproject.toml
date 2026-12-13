@@ -3,6 +3,7 @@ name = "voice-sentinel"
 version = "0.1.0"
 description = "Anti-Spoofing Voice Biometric Authenticator — Live Demo MVP"
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "pritishjr", email = "pritishjr.personal@gmail.com" }
 ]

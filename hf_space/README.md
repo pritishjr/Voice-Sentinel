@@ -5,6 +5,7 @@ colorFrom: blue
 colorTo: indigo
 sdk: static
 app_file: index.html
+license: mit
 pinned: false
 ---
 
