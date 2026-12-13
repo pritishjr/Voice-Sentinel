@@ -163,7 +163,9 @@ class FrozenModelEngine:
         with self._lock:
             if self._loaded:
                 return
-            logger.info("Loading frozen Voice Sentinel models onto %s (%s)...", self.device_name, self.dtype)
+            logger.info(
+                "Loading frozen Voice Sentinel models onto %s (%s)...", self.device_name, self.dtype
+            )
 
             # 1. Primary CM1 (XLS-R 300M)
             self._cm1_fe = self._load_hf(AutoFeatureExtractor, self.cm1_id)
@@ -173,8 +175,12 @@ class FrozenModelEngine:
                 .eval()
             )
             self._cm1_idx = resolve_bonafide_spoof_indices(self._cm1_model.config.id2label)
-            logger.info("CM1 loaded: %s labels=%s -> bonafide=%d spoof=%d",
-                        self.cm1_id, self._cm1_model.config.id2label, *self._cm1_idx)
+            logger.info(
+                "CM1 loaded: %s labels=%s -> bonafide=%d spoof=%d",
+                self.cm1_id,
+                self._cm1_model.config.id2label,
+                *self._cm1_idx,
+            )
 
             # 2. Secondary CM2 (Wav2Vec2-Base)
             self._cm2_fe = self._load_hf(AutoFeatureExtractor, self.cm2_id)
@@ -184,8 +190,12 @@ class FrozenModelEngine:
                 .eval()
             )
             self._cm2_idx = resolve_bonafide_spoof_indices(self._cm2_model.config.id2label)
-            logger.info("CM2 loaded: %s labels=%s -> bonafide=%d spoof=%d",
-                        self.cm2_id, self._cm2_model.config.id2label, *self._cm2_idx)
+            logger.info(
+                "CM2 loaded: %s labels=%s -> bonafide=%d spoof=%d",
+                self.cm2_id,
+                self._cm2_model.config.id2label,
+                *self._cm2_idx,
+            )
 
             # 3. Frozen ASV (WavLM-Base+ SV)
             self._asv_fe = self._load_hf(AutoFeatureExtractor, self.asv_id)

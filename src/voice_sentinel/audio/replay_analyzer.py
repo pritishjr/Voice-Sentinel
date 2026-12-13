@@ -110,10 +110,7 @@ class PhysicalReplayAnalyzer:
                 1 for v in (tilt_excess, sub_bass_excess, comb_excess, thd_excess) if v > 0.20
             )
             raw_replay_score = (
-                0.32 * tilt_excess
-                + 0.34 * sub_bass_excess
-                + 0.14 * comb_excess
-                + 0.20 * thd_excess
+                0.32 * tilt_excess + 0.34 * sub_bass_excess + 0.14 * comb_excess + 0.20 * thd_excess
             )
             # Single-cue protection: damp isolated quirks unless >=2 acoustic cues agree
             if active_cues < 2:

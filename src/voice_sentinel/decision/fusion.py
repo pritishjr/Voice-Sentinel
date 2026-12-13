@@ -7,7 +7,7 @@ import math
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -88,7 +88,7 @@ CALIBRATION_TABLES: dict[ChannelClass, ChannelCalibration] = {
         cm2_beta=0.15,
         asv_alpha=11.0,
         asv_beta=-7.2,  # slightly more tolerant cosine on 8 kHz PSTN
-        w_cm1=0.78,     # XLS-R 300M generalizes much better to 8 kHz PSTN than Wav2Vec2-Base
+        w_cm1=0.78,  # XLS-R 300M generalizes much better to 8 kHz PSTN than Wav2Vec2-Base
         w_cm2=0.22,
         w_replay=0.12,
         disagree_delta=2.0,
@@ -141,10 +141,7 @@ def _locate_anomaly_windows(
         scores.append((rms, int(start * 1000 / sr), int((start + seg.size) * 1000 / sr)))
     scores.sort(key=lambda t: t[0], reverse=True)
     signal_name = reason_codes[0] if reason_codes else "SUSPICIOUS_SEGMENT"
-    return [
-        AnomalyWindow(start_ms=s, end_ms=e, signal=signal_name)
-        for _, s, e in scores[:2]
-    ]
+    return [AnomalyWindow(start_ms=s, end_ms=e, signal=signal_name) for _, s, e in scores[:2]]
 
 
 class DecisionEngine:
@@ -205,7 +202,9 @@ class DecisionEngine:
         eff_pl = 0.0
 
         if simulate_pstn:
-            work_audio = simulate_pstn_8khz(work_audio, sr=TARGET_SR, packet_loss_pct=4.0, snr_db=11.0)
+            work_audio = simulate_pstn_8khz(
+                work_audio, sr=TARGET_SR, packet_loss_pct=4.0, snr_db=11.0
+            )
             eff_codec = "g711_ulaw_sim"
             eff_pl = max(eff_pl, 4.0)
 
@@ -246,7 +245,7 @@ class DecisionEngine:
             decision = AuthDecision(
                 decision_id=f"dec_{uuid.uuid4().hex[:12]}",
                 session_id=session_id,
-                timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                timestamp_utc=datetime.now(UTC).isoformat(),
                 speaker_id=speaker_id,
                 mode=mode,
                 channel=channel_meta,
@@ -284,7 +283,9 @@ class DecisionEngine:
 
         # 4. Run Deterministic Physical Replay DSP + Frozen CM Ensemble (+ ASV if enrolled)
         cal = CALIBRATION_TABLES[channel_class]
-        replay_llr, replay_cues = self.replay_analyzer.analyze(voiced_audio, channel_class, sr=TARGET_SR)
+        replay_llr, replay_cues = self.replay_analyzer.analyze(
+            voiced_audio, channel_class, sr=TARGET_SR
+        )
         cm_out = self.backend.infer_cm(voiced_audio, sr=TARGET_SR)
 
         cm1_llr, cm2_llr, disagreement, synth_llr = score_cm_llrs(
@@ -354,7 +355,11 @@ class DecisionEngine:
 
         if replay_failed or synth_failed or adv_severe or asv_failed:
             decision_enum = DecisionEnum.DENY
-            if asv_llr is not None and asv_llr >= cal.tau_asv_allow and (synth_failed or replay_failed):
+            if (
+                asv_llr is not None
+                and asv_llr >= cal.tau_asv_allow
+                and (synth_failed or replay_failed)
+            ):
                 reasons.append("HARD_TANDEM_VETO_ASV_OVERRIDDEN")
         elif (
             in_gray_zone
@@ -362,7 +367,10 @@ class DecisionEngine:
             or adv_warning
             or ood_distance > 0.32
             or (asv_llr is not None and asv_llr < cal.tau_asv_allow)
-            or (channel_class == ChannelClass.NB_8K and (snr_db < cal.min_snr_allow or simulate_pstn))
+            or (
+                channel_class == ChannelClass.NB_8K
+                and (snr_db < cal.min_snr_allow or simulate_pstn)
+            )
         ):
             decision_enum = DecisionEnum.STEP_UP_LIVENESS
         else:
@@ -375,15 +383,21 @@ class DecisionEngine:
         if decision_enum == DecisionEnum.ALLOW:
             confidence = round(min(0.99, p_spoof * p_asv), 3)
         elif decision_enum == DecisionEnum.DENY:
-            confidence = round(min(0.99, max(1.0 - p_spoof, 1.0 - _sigmoid(replay_llr), 1.0 - p_asv)), 3)
+            confidence = round(
+                min(0.99, max(1.0 - p_spoof, 1.0 - _sigmoid(replay_llr), 1.0 - p_asv)), 3
+            )
         else:
             confidence = round(max(0.35, min(0.75, p_spoof * p_asv)), 3)
 
         step_up = StepUpChallenge(required=False)
         if decision_enum == DecisionEnum.STEP_UP_LIVENESS and step_up_factory is not None:
-            step_up = step_up_factory(session_id=session_id, speaker_id=speaker_id, passive_emb=asv_emb)
+            step_up = step_up_factory(
+                session_id=session_id, speaker_id=speaker_id, passive_emb=asv_emb
+            )
 
-        anomaly_windows = _locate_anomaly_windows(voiced_audio, decision_enum, reasons, sr=TARGET_SR)
+        anomaly_windows = _locate_anomaly_windows(
+            voiced_audio, decision_enum, reasons, sr=TARGET_SR
+        )
         # Measure core ML + DSP + Decision Engine hot-path latency before optional UI PNG rendering
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         spec_b64 = (
@@ -392,7 +406,9 @@ class DecisionEngine:
             else None
         )
 
-        summary = _build_summary(decision_enum, reasons, spoof_llr, replay_llr, asv_cosine, channel_class)
+        summary = _build_summary(
+            decision_enum, reasons, spoof_llr, replay_llr, asv_cosine, channel_class
+        )
 
         # Ephemeral RAM wipe of working copy
         work_audio.fill(0.0)
@@ -400,7 +416,7 @@ class DecisionEngine:
         decision = AuthDecision(
             decision_id=f"dec_{uuid.uuid4().hex[:12]}",
             session_id=session_id,
-            timestamp_utc=datetime.now(timezone.utc).isoformat(),
+            timestamp_utc=datetime.now(UTC).isoformat(),
             speaker_id=speaker_id,
             mode=mode,
             channel=channel_meta,
@@ -438,11 +454,22 @@ class DecisionEngine:
         )
         logger.info(
             "EVAL [%s] dec=%s ch=%s f99=%.0f snr=%.1f cm1=%+.2f cm2=%+.2f spoof=%+.2f rep=%+.2f (tilt=%.1f sub=%.1f comb=%.2f thd=%+.3f) asv=%s lat=%.1fms %s",
-            session_id, decision_enum.value, channel_class.value, f99_hz, snr_db,
-            cm1_llr, cm2_llr, spoof_llr, replay_llr,
-            replay_cues.spectral_tilt_db, replay_cues.sub_bass_ratio_db,
-            replay_cues.comb_reflection_ratio, replay_cues.thd_peak_delta,
-            f"{asv_cosine:.3f}" if asv_cosine is not None else "n/a", latency_ms, reasons,
+            session_id,
+            decision_enum.value,
+            channel_class.value,
+            f99_hz,
+            snr_db,
+            cm1_llr,
+            cm2_llr,
+            spoof_llr,
+            replay_llr,
+            replay_cues.spectral_tilt_db,
+            replay_cues.sub_bass_ratio_db,
+            replay_cues.comb_reflection_ratio,
+            replay_cues.thd_peak_delta,
+            f"{asv_cosine:.3f}" if asv_cosine is not None else "n/a",
+            latency_ms,
+            reasons,
         )
         return decision, asv_emb
 
@@ -478,7 +505,9 @@ def _build_summary(
                 "frozen SSL ensemble detected neural vocoder artifacts."
             )
         if "SPEAKER_IDENTITY_MISMATCH" in reasons:
-            return f"Blocked speaker identity mismatch (ASV cosine {asv_cosine:.2f} below threshold)."
+            return (
+                f"Blocked speaker identity mismatch (ASV cosine {asv_cosine:.2f} below threshold)."
+            )
         return f"Denied authentication due to: {', '.join(reasons)}."
     if decision == DecisionEnum.STEP_UP_LIVENESS:
         return (

@@ -28,12 +28,12 @@ def _make_wideband_speech_like(duration_s: float = 3.0, sr: int = TARGET_SR) -> 
     f0 = 105.0 + 12.0 * np.sin(2.0 * np.pi * 2.1 * t)
     phase = 2.0 * np.pi * np.cumsum(f0) / sr
     sig = (
-        0.55 * np.sin(phase)          # 105 Hz proximity sub-bass
+        0.55 * np.sin(phase)  # 105 Hz proximity sub-bass
         + 0.35 * np.sin(2.0 * phase)  # 210 Hz
         + 0.25 * np.sin(5.0 * phase)  # 525 Hz
-        + 0.16 * np.sin(14.0 * phase) # 1470 Hz
-        + 0.14 * np.sin(46.0 * phase) # 4830 Hz wideband air
-        + 0.12 * np.sin(58.0 * phase) # 6090 Hz wideband air
+        + 0.16 * np.sin(14.0 * phase)  # 1470 Hz
+        + 0.14 * np.sin(46.0 * phase)  # 4830 Hz wideband air
+        + 0.12 * np.sin(58.0 * phase)  # 6090 Hz wideband air
     )
     env = 0.65 + 0.35 * np.sin(2.0 * np.pi * 3.0 * t)
     return np.clip(0.32 * sig * env, -0.95, 0.95).astype(np.float32)
@@ -64,7 +64,12 @@ class MockModelBackend:
 
     @property
     def model_versions(self) -> dict[str, str]:
-        return {"cm1": "mock-xlsr", "cm2": "mock-wav2vec2", "asv": "mock-wavlm", "asr": "mock-whisper"}
+        return {
+            "cm1": "mock-xlsr",
+            "cm2": "mock-wav2vec2",
+            "asv": "mock-wavlm",
+            "asr": "mock-whisper",
+        }
 
     def infer_cm(self, audio: np.ndarray, sr: int = TARGET_SR) -> CMInferenceOutput:
         p1 = float(1.0 / (1.0 + np.exp(-self.cm1_margin)))
@@ -117,18 +122,22 @@ def test_physical_replay_dsp_separates_clean_vs_replayed() -> None:
     clean_llr, _ = analyzer.analyze(clean, ChannelClass.WB_16K)
     replay_llr, cues = analyzer.analyze(replayed, ChannelClass.WB_16K)
     assert clean_llr > 0.8
-    assert replay_llr < -0.35, f"Expected negative replay_llr for physical replay, got {replay_llr} ({cues})"
+    assert replay_llr < -0.35, (
+        f"Expected negative replay_llr for physical replay, got {replay_llr} ({cues})"
+    )
 
 
 def test_ephemeral_ring_buffer_hops_and_zeroizes() -> None:
-    ring = EphemeralRingBuffer(sr=TARGET_SR, window_seconds=3.0, min_voiced_seconds=2.0, hop_seconds=0.5)
+    ring = EphemeralRingBuffer(
+        sr=TARGET_SR, window_seconds=3.0, min_voiced_seconds=2.0, hop_seconds=0.5
+    )
     chunk = np.ones(int(0.5 * TARGET_SR), dtype=np.float32) * 0.2
     assert ring.append(chunk) is False  # 0.5s
     assert ring.append(chunk) is False  # 1.0s
     assert ring.append(chunk) is False  # 1.5s
-    assert ring.append(chunk) is True   # 2.0s -> hop 1!
+    assert ring.append(chunk) is True  # 2.0s -> hop 1!
     assert ring.hop_index == 1
-    assert ring.append(chunk) is True   # 2.5s -> hop 2!
+    assert ring.append(chunk) is True  # 2.5s -> hop 2!
     ring.zeroize()
     assert ring.duration_ms == 0
 
@@ -182,7 +191,9 @@ def test_enrollment_blocks_spoof_and_accepts_bonafide() -> None:
 
     good_backend = MockModelBackend(cm1_margin=3.1, cm2_margin=2.9)
     engine_g = DecisionEngine(backend=good_backend, vad=None)
-    enroll_g = EnrollmentService(backend=good_backend, decision_engine=engine_g, vad=None, samples_required=2)
+    enroll_g = EnrollmentService(
+        backend=good_backend, decision_engine=engine_g, vad=None, samples_required=2
+    )
     r1 = enroll_g.enroll_sample("alice", _make_wideband_speech_like(2.5))
     assert r1.accepted is True and r1.enrolled is False
     # Incomplete 1-of-2 enrollment must NOT expose an embedding yet
@@ -195,19 +206,27 @@ def test_enrollment_blocks_spoof_and_accepts_bonafide() -> None:
 def test_active_liveness_verification_pass_and_fail() -> None:
     backend = MockModelBackend(cm1_margin=3.0, cm2_margin=2.8)
     liveness = ActiveLivenessController(backend=backend, vad=None)
-    chal = liveness.issue_challenge(session_id="s1", speaker_id="alice", passive_emb=backend.speaker_vec)
+    chal = liveness.issue_challenge(
+        session_id="s1", speaker_id="alice", passive_emb=backend.speaker_vec
+    )
     expected = liveness._challenges[chal.challenge_id].expected_tokens
     backend.transcript = " ".join(expected)
 
-    ok = liveness.verify_response(chal.challenge_id, _make_wideband_speech_like(2.5), enrolled_embedding=backend.speaker_vec)
+    ok = liveness.verify_response(
+        chal.challenge_id, _make_wideband_speech_like(2.5), enrolled_embedding=backend.speaker_vec
+    )
     assert ok.passed is True
     assert ok.decision == DecisionEnum.ALLOW
     assert ok.word_error_rate == 0.0
 
     # Lexical mismatch -> DENY
-    chal2 = liveness.issue_challenge(session_id="s2", speaker_id="alice", passive_emb=backend.speaker_vec)
+    chal2 = liveness.issue_challenge(
+        session_id="s2", speaker_id="alice", passive_emb=backend.speaker_vec
+    )
     backend.transcript = "completely wrong words here"
-    bad = liveness.verify_response(chal2.challenge_id, _make_wideband_speech_like(2.5), enrolled_embedding=backend.speaker_vec)
+    bad = liveness.verify_response(
+        chal2.challenge_id, _make_wideband_speech_like(2.5), enrolled_embedding=backend.speaker_vec
+    )
     assert bad.passed is False
     assert bad.decision == DecisionEnum.DENY
     assert "CHALLENGE_LEXICAL_MISMATCH" in bad.reason_codes
@@ -234,19 +253,25 @@ def test_liveness_expiry_capped_cm_and_bait_and_switch() -> None:
     assert "CHALLENGE_SYNTHETIC_DETECTED" in res_sp.reason_codes
 
     # 3. Cross-turn speaker bait-and-switch (orthogonal speaker embedding) must fail
-    vec_a = np.zeros(512, dtype=np.float32); vec_a[0] = 1.0
-    vec_b = np.zeros(512, dtype=np.float32); vec_b[1] = 1.0
+    vec_a = np.zeros(512, dtype=np.float32)
+    vec_a[0] = 1.0
+    vec_b = np.zeros(512, dtype=np.float32)
+    vec_b[1] = 1.0
     switch_be = MockModelBackend(cm1_margin=3.0, cm2_margin=2.8, speaker_vec=vec_b)
     liv_sw = ActiveLivenessController(backend=switch_be, vad=None)
     chal_sw = liv_sw.issue_challenge(session_id="s_sw", passive_emb=vec_a)
     switch_be.transcript = " ".join(liv_sw._challenges[chal_sw.challenge_id].expected_tokens)
-    res_sw = liv_sw.verify_response(chal_sw.challenge_id, _make_wideband_speech_like(2.5), enrolled_embedding=vec_a)
+    res_sw = liv_sw.verify_response(
+        chal_sw.challenge_id, _make_wideband_speech_like(2.5), enrolled_embedding=vec_a
+    )
     assert res_sw.passed is False
     assert "CROSS_TURN_SPEAKER_BAIT_AND_SWITCH" in res_sw.reason_codes
 
 
 def test_adversarial_purification_denies_severe_shift() -> None:
-    backend = MockModelBackend(cm1_margin=0.4, cm2_margin=0.3, purification_delta=2.8, purified_mean=-1.2)
+    backend = MockModelBackend(
+        cm1_margin=0.4, cm2_margin=0.3, purification_delta=2.8, purified_mean=-1.2
+    )
     engine = DecisionEngine(backend=backend, vad=None)
     dec, _ = engine.evaluate(
         _make_wideband_speech_like(2.5),
@@ -296,7 +321,9 @@ def test_fastapi_rest_forensics_and_websocket_stream() -> None:
     assert "Biometric Forensic Report" in r_for.text
 
     # Demo attack endpoint + invalid attack kind + oversized upload (413)
-    r_att = client.post("/api/demo-attack/synthetic_clone", data={"speaker_id": "alice", "mode": "CM_ONLY"})
+    r_att = client.post(
+        "/api/demo-attack/synthetic_clone", data={"speaker_id": "alice", "mode": "CM_ONLY"}
+    )
     assert r_att.status_code == 200
     assert "decision" in r_att.json() and "audio_data_uri" in r_att.json()
     assert client.post("/api/demo-attack/unknown_kind").status_code == 400
@@ -311,7 +338,9 @@ def test_fastapi_rest_forensics_and_websocket_stream() -> None:
         ws.send_text("not-valid-json")
         err = ws.receive_json()
         assert err["type"] == "error"
-        ws.send_json({"type": "config", "mode": "CM_ONLY", "speaker_id": "alice", "simulate_pstn": False})
+        ws.send_json(
+            {"type": "config", "mode": "CM_ONLY", "speaker_id": "alice", "simulate_pstn": False}
+        )
         ack = ws.receive_json()
         assert ack["type"] == "ack"
         audio = _make_wideband_speech_like(2.2)
@@ -329,9 +358,15 @@ def test_speaker_persistence_and_genuine_backup_run(tmp_path) -> None:
 
     app1 = create_app(backend=backend, enable_vad=False, speaker_store_path=store)
     c1 = TestClient(app1)
-    assert c1.post("/api/demo-attack/genuine_backup", data={"speaker_id": "alice"}).status_code == 400
+    assert (
+        c1.post("/api/demo-attack/genuine_backup", data={"speaker_id": "alice"}).status_code == 400
+    )
     for _ in range(3):
-        r = c1.post("/api/enroll", files={"file": ("v.wav", wav_bytes, "audio/wav")}, data={"speaker_id": "alice"})
+        r = c1.post(
+            "/api/enroll",
+            files={"file": ("v.wav", wav_bytes, "audio/wav")},
+            data={"speaker_id": "alice"},
+        )
         assert r.status_code == 200 and r.json()["accepted"] is True
 
     # Simulate server restart: fresh app restores alice + reference audio from speakers.npz
@@ -339,7 +374,9 @@ def test_speaker_persistence_and_genuine_backup_run(tmp_path) -> None:
     c2 = TestClient(app2)
     speakers = c2.get("/api/speakers").json()["speakers"]
     assert len(speakers) == 1 and speakers[0]["enrolled"] is True
-    r_bk = c2.post("/api/demo-attack/genuine_backup", data={"speaker_id": "alice", "mode": "ASV_PLUS_CM"})
+    r_bk = c2.post(
+        "/api/demo-attack/genuine_backup", data={"speaker_id": "alice", "mode": "ASV_PLUS_CM"}
+    )
     assert r_bk.status_code == 200
     assert r_bk.json()["decision"]["decision"] == "ALLOW"
     assert r_bk.json()["decision"]["scores"]["asv_cosine"] > 0.95

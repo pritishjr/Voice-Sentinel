@@ -63,7 +63,9 @@ def create_app(
     app = FastAPI(title="Voice Sentinel — Live Demo", version="0.1.0")
 
     model_backend: ModelBackend = backend or FrozenModelEngine()
-    vad_gate: SileroVADGate | None = vad if vad is not None else (SileroVADGate() if enable_vad else None)
+    vad_gate: SileroVADGate | None = (
+        vad if vad is not None else (SileroVADGate() if enable_vad else None)
+    )
     replay_analyzer = PhysicalReplayAnalyzer()
     decision_engine = DecisionEngine(
         backend=model_backend, vad=vad_gate, replay_analyzer=replay_analyzer

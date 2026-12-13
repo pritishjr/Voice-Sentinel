@@ -57,7 +57,9 @@ class EnrollmentService:
             return
         try:
             with np.load(self.store_path, allow_pickle=False) as data:
-                speakers = [str(s) for s in data["speaker_ids"].tolist()] if "speaker_ids" in data else []
+                speakers = (
+                    [str(s) for s in data["speaker_ids"].tolist()] if "speaker_ids" in data else []
+                )
                 for idx, sid in enumerate(speakers):
                     embs = [e.astype(np.float32) for e in data[f"emb_{idx}"]]
                     req = int(data[f"req_{idx}"])
@@ -73,9 +75,15 @@ class EnrollmentService:
                         rec.centroid = (c / float(np.linalg.norm(c) + 1e-8)).astype(np.float32)
                     self._records[sid] = rec
             if self._records:
-                logger.info("Restored %d enrolled demo speaker(s) from %s", len(self._records), self.store_path)
+                logger.info(
+                    "Restored %d enrolled demo speaker(s) from %s",
+                    len(self._records),
+                    self.store_path,
+                )
         except Exception as exc:
-            logger.warning("Could not load speaker store %s (%s); starting empty.", self.store_path, exc)
+            logger.warning(
+                "Could not load speaker store %s (%s); starting empty.", self.store_path, exc
+            )
 
     def _save_store(self) -> None:
         if self.store_path is None:
@@ -85,7 +93,11 @@ class EnrollmentService:
             "speaker_ids": np.array(list(self._records.keys()), dtype=str)
         }
         for idx, rec in enumerate(self._records.values()):
-            payload[f"emb_{idx}"] = np.stack(rec.embeddings, axis=0) if rec.embeddings else np.zeros((0, 0), dtype=np.float32)
+            payload[f"emb_{idx}"] = (
+                np.stack(rec.embeddings, axis=0)
+                if rec.embeddings
+                else np.zeros((0, 0), dtype=np.float32)
+            )
             payload[f"req_{idx}"] = np.array(rec.samples_required, dtype=np.int32)
             if rec.demo_reference_audio is not None:
                 payload[f"ref_{idx}"] = rec.demo_reference_audio
@@ -129,9 +141,16 @@ class EnrollmentService:
         cm1_llr, cm2_llr, _, spoof_llr = score_cm_llrs(cm_out.cm1_margin, cm_out.cm2_margin, cal)
         logger.info(
             "ENROLL [%s] ch=%s cm1=%+.2f cm2=%+.2f spoof=%+.2f rep=%+.2f (tilt=%.1f sub=%.1f comb=%.2f thd=%+.3f)",
-            sid, ch.value, cm1_llr, cm2_llr, spoof_llr, replay_llr,
-            replay_cues.spectral_tilt_db, replay_cues.sub_bass_ratio_db,
-            replay_cues.comb_reflection_ratio, replay_cues.thd_peak_delta,
+            sid,
+            ch.value,
+            cm1_llr,
+            cm2_llr,
+            spoof_llr,
+            replay_llr,
+            replay_cues.spectral_tilt_db,
+            replay_cues.sub_bass_ratio_db,
+            replay_cues.comb_reflection_ratio,
+            replay_cues.thd_peak_delta,
         )
 
         # Mandatory Anti-Poisoning Gate

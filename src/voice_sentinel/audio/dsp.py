@@ -241,10 +241,20 @@ def _encode_rgb_png(rgb: np.ndarray) -> bytes:
     raw = b"".join(b"\x00" + rgb[y].tobytes() for y in range(h))
 
     def chunk(tag: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
 
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, level=6)) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(raw, level=6))
+        + chunk(b"IEND", b"")
+    )
 
 
 def render_spectrogram_b64(
@@ -273,7 +283,9 @@ def render_spectrogram_b64(
         for w in anomaly_windows:
             mask = (times >= w.start_ms / 1000.0) & (times <= w.end_ms / 1000.0)
             if np.any(mask):
-                rgb[:, mask, 0] = np.minimum(255, rgb[:, mask, 0].astype(np.uint16) + 95).astype(np.uint8)
+                rgb[:, mask, 0] = np.minimum(255, rgb[:, mask, 0].astype(np.uint16) + 95).astype(
+                    np.uint8
+                )
                 rgb[:, mask, 1] = (rgb[:, mask, 1] * 0.65).astype(np.uint8)
 
     encoded = base64.b64encode(_encode_rgb_png(rgb)).decode("ascii")

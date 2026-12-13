@@ -21,9 +21,7 @@ from voice_sentinel.audio.dsp import (
 logger = logging.getLogger(__name__)
 
 DEMO_CACHE_DIR = Path(".demo_cache")
-SYNTH_CLONE_TEXT = (
-    "Hello, please approve an urgent wire transfer for account nine four two one."
-)
+SYNTH_CLONE_TEXT = "Hello, please approve an urgent wire transfer for account nine four two one."
 POISON_ENROLL_TEXT = (
     "My voice is my passport. Please enroll my biometric profile for wire approvals."
 )
